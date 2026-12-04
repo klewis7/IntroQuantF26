@@ -131,6 +131,7 @@ Cover_Data_Clean_withSpecies <- Cover_Data_Clean |> full_join(Species_Matrix)
 ### Compute the PCA
 
 ```{r}
+install.packages("factoextra")
 library(factoextra)
 PCA <- prcomp(Cover_Data_Clean[,c(2:8,11)], scale = TRUE, center = TRUE)
 summary(PCA)

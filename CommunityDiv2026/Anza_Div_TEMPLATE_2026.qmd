@@ -97,7 +97,8 @@ First, make a clean data frame that:
 
 ```{r}
 
-
+Quad1x1_clean <- Quad1x1_raw |> 
+  
 ```
 
 ### Community Matrix
