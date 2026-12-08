@@ -112,7 +112,7 @@ mutate(SaplingID = if_else(SaplingID == "A", "A1", SaplingID)) |>
 SPAD_Data <- SPAD_Data_Raw |> 
   select(Block, Tag_Num, Treatment, Leaf1, Leaf2, Leaf3, Leaf4, Leaf5, Leaf6) |> 
   # remove NA rows
-  na.omit() |> 
+  
 
   # create mean SPAD column
 mutate((SPAD_mean = rowMeans(pick(Leaf1, Leaf2, Leaf3, Leaf4, Leaf5, Leaf6), na.rm = TRUE)))
@@ -130,6 +130,12 @@ SPAD_Data <- SPAD_Data |>
 SPAD_Data[SPAD_Data == "B"] <- "A2"
 SPAD_Data[SPAD_Data == "A"] <- "A1"
 SPAD_Data[SPAD_Data == ""] <- "A1"
+
+# remove NaN rows 
+SPAD_Data <- SPAD_Data[rowSums(sapply(SPAD_Data, is.nan)) == 0, ]
+
+# remove two outliers 
+SPAD_Data <- SPAD_Data[-(1:2), ]
 ```
 
 ```{r}
@@ -188,6 +194,13 @@ Height_Data |>
   summarize(Count = n())
 # sample sizes are relatively even among groups, so I can ignore the assumption of homogeneity of variance 
 
+SPAD_Data |> 
+  group_by(Treatment) |> 
+  summarize(Count = n())
+
+Height_SPAD |> 
+  group_by(Treatment) |> 
+  summarize(Count = n())
 ```
 
 ### One-Way ANOVA and Post-Hoc Test
@@ -197,6 +210,8 @@ Height_Data |>
 
 anova(anova_model)
 # p = 0.01821
+
+anova_df <- as.data.frame(anova(anova_model))
 
 # TukeyHSD post hoc
 tukey_res <- TukeyHSD( aov(log(Height) ~ Treatment, data = Height_Data) )
@@ -218,6 +233,7 @@ tukey_df <- tukey_df[, c(5, 1:4)]
 anova_summary <- Height_Data |> 
   group_by(Treatment) |>
   summarise(mean = mean(Height), 
+            sd = sd(Height),
             se = sd(Height)/sqrt(n())) 
 
 
@@ -236,22 +252,14 @@ anovaplot <- ggplot(anova_summary) +
             size = 4.5)+ 
       ylim(0, 38)
 
-tiff("anova.tif", width =4.5, height = 4, units = 'in', res = 300)
+#tiff("anova.tif", width =4.5, height = 4, units = 'in', res = 300)
 anovaplot 
-dev.off()
-
-```
-
-### Table
-
-```{r}
-
-anova(anova_model)
-
-anova_df <- as.data.frame(anova(anova_model))
+#dev.off()
 ```
 
 ## ANOVA II
+
+Does treatment influence the SPAD values of seedlings?
 
 ### Checking for Normality and Assumptions
 
@@ -294,7 +302,7 @@ bartlett.test(SPAD_mean ~ Treatment, data = SPAD_Data)
 # Running ANOVA
 
 anova(anova_model2)
-# p = 0.5042
+# p = 0.4928
 
 anova2_df <- as.data.frame(anova(anova_model2))
 ```
@@ -304,29 +312,32 @@ anova2_df <- as.data.frame(anova(anova_model2))
 ```{r}
 anova2_summary <- SPAD_Data |> 
   group_by(Treatment) |>
-  summarise(mean = mean(SPAD_mean), 
+  summarise(mean = mean(SPAD_mean),
+            sd = sd(SPAD_mean),
             se = sd(SPAD_mean)/sqrt(n()))
+            
 
 anova2plot <- ggplot(anova2_summary) +
   aes(x = reorder(Treatment, mean), y = mean, fill = Treatment) + 
   geom_col() + 
   geom_errorbar(aes(ymin = (mean - se), ymax = (mean + se)), width = 0.2) +
-  annotate("text", x = 0.75, y = 38, label = "p = 0.5042", fontface = "bold", size = 3.5)+
+  annotate("text", x = 0.75, y = 38, label = "p = 0.4928", fontface = "bold", size = 3.5)+
   ylab("Mean leaf greenness (SPAD)")+
   xlab("Treatment")+
   theme_classic()+
   theme(legend.position = "none") +
   ggtitle("Leaf Greenness of Oak Seedlings Across Treatments")
 
-tiff("anova2final.tif", width =6, height = 4, units = 'in', res = 300)
+
+#tiff("anova2final2fr.tif", width =6, height = 4, units = 'in', res = 300)
 anova2plot 
-dev.off()
+#dev.off()
 
 ```
 
 ## Regression
 
-Is greater stomatal conductance associated with an increase in soil moisture for oak seedlings?
+Is height of oak seedlings correlated with SPAD values?
 
 ### Checking for Normality and Assumptions
 
@@ -347,7 +358,7 @@ plot(reg_model, which = 2)
 plot(reg_model, 1)
 
 shapiro.test(reg_model$residuals)
-# W = 0.94663, p-value = 0.4054
+# W = 0.96939, p-value = 0.2511
 
 ```
 
@@ -364,7 +375,7 @@ rho_spear <- round(spearcor$estimate, 4)
 
 spearcor$p.value
 round(spearcor$p.value, 4)
-# rho = -0.0539, p-value = 0.8372
+# rho = -0.09143828, p-value = 0.541
 ```
 
 ### Calculating Line of Best Fit
@@ -401,8 +412,8 @@ Reg_plot <- Reg_plot +
   ggtitle("Oak Seedling Height vs Leaf Greenness")+
 theme_classic()
 
-tiff("reg.tif", width =4.5, height = 4, units = 'in', res = 300)
+#tiff("regfinal.tif", width =4.5, height = 4, units = 'in', res = 300)
 Reg_plot 
-dev.off()
+#dev.off()
 
 ```
