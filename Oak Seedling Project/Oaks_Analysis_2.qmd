@@ -1,12 +1,9 @@
 ---
 title: "Oaks_Analysis_2"
+subtitle: "Impact of Microhabitat on Oak Seedling Height and Leaf Greenness"
+author: "Kaitlyn Lewis"
+date: "2026-12-08"
 format: html
----
-
----
-title: "Oaks_Rough_Analysis"
-format: html
-editor: visual
 ---
 
 # Oaks Analysis
@@ -111,14 +108,13 @@ mutate(SaplingID = if_else(SaplingID == "A", "A1", SaplingID)) |>
 
 SPAD_Data <- SPAD_Data_Raw |> 
   select(Block, Tag_Num, Treatment, Leaf1, Leaf2, Leaf3, Leaf4, Leaf5, Leaf6) |> 
-  # remove NA rows
   
-
   # create mean SPAD column
 mutate((SPAD_mean = rowMeans(pick(Leaf1, Leaf2, Leaf3, Leaf4, Leaf5, Leaf6), na.rm = TRUE)))
 
 names(SPAD_Data)[10] <- "SPAD_mean"
-  
+
+  # remove natural recruits
 SPAD_Data <- SPAD_Data |> 
   filter(Treatment != "NR")
   
@@ -144,7 +140,7 @@ SPAD_Data <- SPAD_Data[-(1:2), ]
 Height_SPAD <- inner_join(SPAD_Data, Height_Data, by = c("Block", "Treatment", "Tag", "SaplingID"))
 ```
 
-## ANOVA
+## ANOVA I
 
 Does treatment influence height of Oak seedlings?
 
@@ -153,7 +149,7 @@ Does treatment influence height of Oak seedlings?
 ```{r}
 # assumption/normality tests
 
-# visualizing height conductance across treatments 
+# visualizing height across treatments 
 ggplot(Height_Data)+
   aes(x = Treatment, y = Height)+
   geom_boxplot()
@@ -193,14 +189,6 @@ Height_Data |>
   group_by(Treatment) |> 
   summarize(Count = n())
 # sample sizes are relatively even among groups, so I can ignore the assumption of homogeneity of variance 
-
-SPAD_Data |> 
-  group_by(Treatment) |> 
-  summarize(Count = n())
-
-Height_SPAD |> 
-  group_by(Treatment) |> 
-  summarize(Count = n())
 ```
 
 ### One-Way ANOVA and Post-Hoc Test
@@ -230,13 +218,14 @@ tukey_df <- tukey_df[, c(5, 1:4)]
 
 ```{r}
 
+# create summary table 
 anova_summary <- Height_Data |> 
   group_by(Treatment) |>
   summarise(mean = mean(Height), 
             sd = sd(Height),
             se = sd(Height)/sqrt(n())) 
 
-
+# create box and whisker plot using summary data
 anovaplot <- ggplot(anova_summary) + 
   aes(x = Treatment, y = mean, fill = Treatment) + 
   geom_col() + 
@@ -252,6 +241,7 @@ anovaplot <- ggplot(anova_summary) +
             size = 4.5)+ 
       ylim(0, 38)
 
+# save plot as .tif 
 #tiff("anova.tif", width =4.5, height = 4, units = 'in', res = 300)
 anovaplot 
 #dev.off()
@@ -277,7 +267,7 @@ ggplot(SPAD_Data)+
   geom_histogram()
 
 # write the model 
-anova_model2 <- lm((SPAD_mean) ~ Treatment, data = SPAD_Data)
+anova_model2 <- lm(SPAD_mean ~ Treatment, data = SPAD_Data)
 
 # checking q-q residuals
 plot(anova_model2, which = 2)
@@ -285,15 +275,21 @@ plot(anova_model2, which = 2)
 
 # shapiro test
 shapiro.test(anova_model2$residuals)
-# W = 0.9301, p-value = 0.1739
-# this indicates normality
+# W = 0.94082, p-value = 0.0077
+# this indicates abnormality (p < 0.05) in the data, but this test is highly sensitive with large sample sizes so I will continue
 
 # testing for homogeneity of variance 
 plot(anova_model2, 1)
 
 # bartlett test
 bartlett.test(SPAD_mean ~ Treatment, data = SPAD_Data)
-# Bartlett's K-squared = 0.72012, df = 2, p-value = 0.6976
+# Bartlett's K-squared = 11.094, df = 2, p-value = 0.0039
+# p-value is low, indicating variance between treatments
+
+SPAD_Data |> 
+  group_by(Treatment) |> 
+  summarize(Count = n())
+# sample sizes are relatively even among groups, so I can ignore the assumption of homogeneity of variance 
 ```
 
 ### One-Way ANOVA
@@ -310,13 +306,14 @@ anova2_df <- as.data.frame(anova(anova_model2))
 ### Figure
 
 ```{r}
+# creating summary table
 anova2_summary <- SPAD_Data |> 
   group_by(Treatment) |>
   summarise(mean = mean(SPAD_mean),
             sd = sd(SPAD_mean),
             se = sd(SPAD_mean)/sqrt(n()))
             
-
+# creating box and whisker plot using summary table
 anova2plot <- ggplot(anova2_summary) +
   aes(x = reorder(Treatment, mean), y = mean, fill = Treatment) + 
   geom_col() + 
@@ -328,7 +325,7 @@ anova2plot <- ggplot(anova2_summary) +
   theme(legend.position = "none") +
   ggtitle("Leaf Greenness of Oak Seedlings Across Treatments")
 
-
+# saving figure as .tif
 #tiff("anova2final2fr.tif", width =6, height = 4, units = 'in', res = 300)
 anova2plot 
 #dev.off()
@@ -398,11 +395,12 @@ rho_spear <- round(rho_spear, 3)
 ### Figure
 
 ```{r}
-
+# creating scatterplot
 Reg_plot <- ggplot(Height_SPAD) +
   aes(x = Height, y = SPAD_mean)+
   geom_point()
 
+# adding text and line of best fit to plot
 Reg_plot <- Reg_plot +
   geom_smooth(method = "lm", linetype = "dotted", se = FALSE) +
   geom_text(x = 40, y = 35,
@@ -412,6 +410,7 @@ Reg_plot <- Reg_plot +
   ggtitle("Oak Seedling Height vs Leaf Greenness")+
 theme_classic()
 
+# saving plot as .tif
 #tiff("regfinal.tif", width =4.5, height = 4, units = 'in', res = 300)
 Reg_plot 
 #dev.off()
